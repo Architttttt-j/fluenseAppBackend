@@ -1,8 +1,19 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/mongoose";
 import { User } from "@/lib/models";
 import { verifyPassword, signToken } from "@/lib/auth";
 import { ok, err, serializeUser } from "@/lib/utils";
+
+// CORS headers for mobile apps
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+export async function OPTIONS() {
+  return NextResponse.json({}, { headers: corsHeaders });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,11 +34,18 @@ export async function POST(req: NextRequest) {
       email: user.email,
     });
 
-    return ok({ 
+    const response = ok({ 
       token, 
       access_token: token, 
       user: serializeUser(user) 
     });
+    
+    // Add CORS headers to response
+    corsHeaders && Object.entries(corsHeaders).forEach(([key, value]) => {
+      response.headers.set(key, value);
+    });
+    
+    return response;
   } catch (e: any) {
     return err(e.message, 500);
   }

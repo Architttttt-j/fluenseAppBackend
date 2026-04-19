@@ -1,7 +1,18 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db/mongoose";
 import { Attendance } from "@/lib/models";
 import { ok, err, serializeDoc, getAuthUserDoc, today } from "@/lib/utils";
+
+// CORS headers for mobile apps
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+export async function OPTIONS() {
+  return NextResponse.json({}, { headers: corsHeaders });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -18,13 +29,20 @@ export async function POST(req: NextRequest) {
     if (existing) return ok(serializeDoc(existing));
 
     const log = await Attendance.create({
-      mrId, date: todayStr, 
+      mrId, date: todayStr,
       checkIn: checkIn || new Date().toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit' }),
       checkInLocation: checkInLocation || null,
       status: "present",
     });
 
-    return ok(serializeDoc(log), 201);
+    const response = ok(serializeDoc(log), 201);
+
+    // Add CORS headers to response
+    corsHeaders && Object.entries(corsHeaders).forEach(([key, value]) => {
+      response.headers.set(key, value);
+    });
+
+    return response;
   } catch (e: any) {
     return err(e.message, 500);
   }
@@ -43,7 +61,14 @@ export async function GET(req: NextRequest) {
     if (date) query.date = date;
 
     const logs = await Attendance.find(query).sort({ date: -1 }).limit(limit);
-    return ok(logs.map(serializeDoc));
+    const response = ok(logs.map(serializeDoc));
+
+    // Add CORS headers to response
+    corsHeaders && Object.entries(corsHeaders).forEach(([key, value]) => {
+      response.headers.set(key, value);
+    });
+
+    return response;
   } catch (e: any) {
     return err(e.message, 500);
   }
